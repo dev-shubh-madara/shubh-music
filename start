@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Keeps the bot running. /restart simply stops it and this loop starts it again.
+cd "$(dirname "$0")"
+while true; do
+  python3 -m SHUBHMUSIC
+  echo "Bot stopped, starting again in 10 seconds"
+  sleep 10
+done
