@@ -53,6 +53,41 @@ _RETRY_STATUS = (429, 500, 502, 503, 504)
 
 
 async def app_search(query: str, limit: int = 10) -> list:
+    """Search YouTube from this bot's own server first, and use the API search only as a backup.
+
+    Keeping searches here means the API server only talks to YouTube for downloads,
+    so its IP sends far fewer requests and is much less likely to get bot-checked."""
+    try:
+        found = await asyncio.wait_for(_direct_search(query, limit), timeout=15)
+        if found:
+            return found
+    except Exception as error:
+        LOGGER.warning("Direct search failed, using the API: %s", error)
+    return await _api_search(query, limit)
+
+
+async def _direct_search(query: str, limit: int) -> list:
+    data = await _DirectSearch(query, limit=limit).next()
+    results = []
+    for track in (data or {}).get("result") or []:
+        vidid = extract_id(str(track.get("id") or ""))
+        if not vidid:
+            continue
+        thumbs = track.get("thumbnails") or [{}]
+        results.append(
+            {
+                "id": vidid,
+                "title": track.get("title") or "Unknown",
+                "duration": track.get("duration") or None,
+                "link": f"https://www.youtube.com/watch?v={vidid}",
+                "thumbnails": [{"url": (thumbs[0].get("url") or f"https://i.ytimg.com/vi/{vidid}/hqdefault.jpg").split("?")[0]}],
+                "channel": {"name": (track.get("channel") or {}).get("name") or "YouTube"},
+            }
+        )
+    return results
+
+
+async def _api_search(query: str, limit: int = 10) -> list:
     """Search YouTube through the Shubh Music API (no key needed for search).
 
     A short hiccup (timeout, 429, 5xx) is retried twice before giving up."""
