@@ -155,6 +155,8 @@ def fail_message(vidid: str, default: str) -> str:
         return "That video is too long to play (the limit is 60 minutes). Please pick a single song."
     if reason == "unavailable":
         return "That video is private, removed or blocked, so I cannot play it. Please try another song."
+    if reason == "botcheck":
+        return "YouTube is blocking the music server for a moment. Please try again in a few minutes."
     if reason == "limit":
         return "The music service has reached its daily limit. Please try again later."
     return default
@@ -243,8 +245,10 @@ async def app_file(link: str, video: bool = False):
                                 reason = "unknown"
                             LOGGER.error("API download of %s failed: HTTP %s (%s)", vidid, resp.status, reason)
                             FAIL_REASON[vidid] = {413: "too_long", 404: "unavailable", 402: "limit"}.get(resp.status, "")
-                            if resp.status not in _RETRY_STATUS or attempt == 2:
-                                return None
+                            if "bot check" in str(reason).lower():
+                                FAIL_REASON[vidid] = "botcheck"
+                            if resp.status not in _RETRY_STATUS or attempt == 2 or "bot check" in str(reason).lower():
+                                return None   # a YouTube bot check does not clear in a few seconds
                             retry = True   # temporary problem on the API side: try again
                         else:
                             with open(part, "wb") as handle:
